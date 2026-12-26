@@ -45,6 +45,13 @@ impl UpdateApp {
             let _ = tx.send(fetch_latest_release());
         });
     }
+
+    fn open_update(&mut self, url: &str) {
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", url])
+            .spawn();
+        self.status = "Opened release page in browser.".to_string();
+    }
 }
 
 fn extract_json_string(json: &str, key: &str) -> Option<String> {
@@ -105,6 +112,7 @@ impl eframe::App for UpdateApp {
                 match result {
                     CheckResult::UpToDate(tag) => {
                         self.status = format!("Up to date ({tag})");
+                        self.latest_url = None;
                     }
                     CheckResult::UpdateAvailable { latest, url } => {
                         self.status = format!("Update available: {latest}");
@@ -112,6 +120,7 @@ impl eframe::App for UpdateApp {
                     }
                     CheckResult::Error(err) => {
                         self.status = err;
+                        self.latest_url = None;
                     }
                 }
             }
@@ -126,8 +135,11 @@ impl eframe::App for UpdateApp {
             );
             ui.add_space(24.0);
 
+            let has_update = self.latest_url.is_some();
             let btn_text = if self.checking {
                 "Checking..."
+            } else if has_update {
+                "Update"
             } else {
                 "Check for Updates"
             };
@@ -139,16 +151,15 @@ impl eframe::App for UpdateApp {
                 )
                 .clicked()
             {
-                self.start_check();
+                if let Some(url) = self.latest_url.clone() {
+                    self.open_update(&url);
+                } else {
+                    self.start_check();
+                }
             }
 
             ui.add_space(16.0);
             ui.label(&self.status);
-
-            if let Some(url) = &self.latest_url {
-                ui.add_space(8.0);
-                ui.hyperlink_to("Open GitHub Release", url);
-            }
         });
 
         if self.checking {
